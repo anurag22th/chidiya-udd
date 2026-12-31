@@ -1,9 +1,8 @@
 // The lobby, the game and the results, all redrawn from the room's data.
 import { onValue } from 'firebase/database';
-import { aliveIds, backToLobby, callCard, endGame, judgeRound, msUntilJudgeable, startGame, undoRound } from '../game/host';
-import { leaderboard, NEVER_PRESSED } from '../game/rules';
-import { drawCards, type Word } from '../game/words';
-import { watchDwell, watchHold } from '../input/hold';
+import { aliveIds, backToLobby, callWord, endGame, judgeRound, msUntilJudgeable, PRESS_AGAIN_MS, startGame } from '../game/host';
+import { leaderboard, NEVER_PRESSED, STILL_PRESSED, WINDOW_MS } from '../game/rules';
+import { watchHold } from '../input/hold';
 import { serverNow } from '../net/clock';
 import { keepPresence, makeAdmin, replaceAdmin, reportLift, roomRef, setHolding, type Room } from '../net/room';
 import { h } from './dom';
@@ -14,11 +13,12 @@ const ADMIN_GRACE_MS = 6000;
 export function showRoom(root: HTMLElement, code: string, uid: string, onGone: () => void) {
   let room: Room | undefined;
   let holding = false;
-  let cards: Word[] = drawCards();
   let seenRound = '';
   let judgeTimer = 0;
   let revealTimer = 0;
   let adminTimer = 0;
+  let heldTimer = 0;
+  let nextTimer = 0;
 
   const banner = h('div', { className: 'banner' });
   const word = h('div', { className: 'word' });
@@ -28,25 +28,17 @@ export function showRoom(root: HTMLElement, code: string, uid: string, onGone: (
 
   const me = () => room?.players?.[uid];
   const isAdmin = () => room?.meta.adminId === uid;
-  const inRound = () => !!room?.round && !room.round.done && room.round.alive.includes(uid);
+  const inRound = () => !!room?.round && !room.round.doneAt && room.round.alive.includes(uid);
   /** Disconnected players are not waited for; the next word knocks them out. */
   const notReady = () =>
     aliveIds(room!).map((id) => room!.players![id]).filter((p) => p.online && !p.holding);
-  const canCall = () => isAdmin() && room?.meta.status === 'playing' && (!room.round || !!room.round.done) && notReady().length === 0;
 
   const stopHold = watchHold((next) => {
     holding = next;
     if (!me()) return;
-    if (!next && inRound()) reportLift(code, room!.round!.id, uid, serverNow());
+    if (!next && inRound() && !room!.lifts?.[room!.round!.id]?.[uid]) reportLift(code, room!.round!.id, uid, serverNow());
     setHolding(code, uid, next);
   });
-
-  const call = (index: number) => {
-    if (!canCall()) return;
-    callCard(code, room!, cards[index]);
-    cards = drawCards();
-  };
-  const stopDwell = watchDwell((value) => call(Number(value)));
 
   function render() {
     if (!room) return;
@@ -59,14 +51,14 @@ export function showRoom(root: HTMLElement, code: string, uid: string, onGone: (
     // Banner and word.
     const revealed = !!round?.revealAt && serverNow() >= round.revealAt;
     const lostNow = playing || meta.status === 'ended' ? !alive : false;
-    word.textContent = round?.revealAt ? (revealed ? round.label! : '…') : '';
+    word.textContent = round ? (revealed ? round.label : '…') : '';
     if (meta.status === 'lobby') {
       banner.textContent = `${players.length} of ${Object.keys(meta.slots).length} joined`;
     } else if (meta.status === 'ended') {
       banner.textContent = meta.winner ? `${room.players?.[meta.winner]?.name} wins!` : 'The bird flew away. Nobody wins.';
     } else if (lostNow) {
       banner.textContent = 'You lose! You can keep watching.';
-    } else if (round && !round.done) {
+    } else if (round && !round.doneAt) {
       banner.textContent = holding ? 'Keep your finger down… or lift if it flies!' : 'Lifted';
     } else {
       banner.textContent = holding ? 'Ready. Wait for the word.' : 'Hold space, or keep the screen pressed';
@@ -80,22 +72,10 @@ export function showRoom(root: HTMLElement, code: string, uid: string, onGone: (
           ? h('button', { disabled: players.length < 2, onclick: () => startGame(code, room!) }, 'Start game')
           : h('p', {}, 'Waiting for the admin to start.'),
       );
-    } else if (playing && isAdmin()) {
-      if (!round || round.done) {
-        const waiting = notReady().map((p) => p.name);
-        controls.append(
-          h('p', {}, waiting.length ? `Waiting for: ${waiting.join(', ')}` : 'Slide onto a card and rest to call it.'),
-          h('div', { className: 'cards' }, ...cards.map((card, i) => {
-            const element = h('div', { className: canCall() ? 'card' : 'card off' }, h('span', {}, card.hi), h('small', {}, card.en));
-            if (canCall()) element.dataset.pick = String(i);
-            // A spectating admin has nothing to hold down, so may simply click.
-            if (!alive) element.onclick = () => call(i);
-            return element;
-          })),
-          h('button', { onclick: () => endGame(code) }, 'End game'),
-        );
-        if (round?.done) controls.append(h('button', { onclick: () => undoRound(code, room!) }, 'Undo last round'));
-      }
+    } else if (playing) {
+      const waiting = notReady().map((p) => p.name);
+      if (!round && waiting.length) controls.append(h('p', {}, `Waiting for: ${waiting.join(', ')}`));
+      if (isAdmin()) controls.append(h('button', { onclick: () => endGame(code) }, 'End game'));
     } else if (meta.status === 'ended') {
       const board = leaderboard(
         players.map(([id, p]) => ({ id, name: p.name, outAt: p.outAt })),
@@ -107,12 +87,11 @@ export function showRoom(root: HTMLElement, code: string, uid: string, onGone: (
       );
       if (isAdmin()) {
         controls.append(h('button', { onclick: () => backToLobby(code) }, 'Play again'));
-        if (round?.done) controls.append(h('button', { onclick: () => undoRound(code, room!) }, 'Undo last round'));
       }
     }
 
     // Who is here.
-    const between = !round || !!round.done;
+    const between = !round || !!round.doneAt;
     people.replaceChildren(...players.map(([id, p]) =>
       h('li', { className: [p.outAt && meta.status !== 'lobby' && 'out', !p.online && 'offline'].filter(Boolean).join(' ') },
         `${p.holding ? '👇' : '✋'} ${p.name}${id === uid ? ' (you)' : ''}${id === meta.adminId ? ' 👑' : ''}`,
@@ -125,7 +104,7 @@ export function showRoom(root: HTMLElement, code: string, uid: string, onGone: (
     room = next;
     const { meta, round } = next;
 
-    if (round && !round.done && round.id !== seenRound) {
+    if (round && !round.doneAt && round.id !== seenRound) {
       seenRound = round.id;
       // Not pressing when the word is called is a false start.
       if (round.alive.includes(uid) && !holding && !next.lifts?.[round.id]?.[uid]) {
@@ -138,9 +117,26 @@ export function showRoom(root: HTMLElement, code: string, uid: string, onGone: (
       revealTimer = window.setTimeout(render, round.revealAt - serverNow());
     }
 
+    // Still pressing when the window closes: say so, so judging need not wait.
+    clearTimeout(heldTimer);
+    if (round && !round.doneAt && round.alive.includes(uid) && !next.lifts?.[round.id]?.[uid]) {
+      heldTimer = window.setTimeout(() => {
+        if (holding) reportLift(code, round.id, uid, STILL_PRESSED);
+      }, Math.max(0, round.revealAt + WINDOW_MS - serverNow()));
+    }
+
+    // The admin's device runs the game: judge a word, then call the next one.
     clearTimeout(judgeTimer);
-    if (isAdmin() && meta.status === 'playing' && round && !round.done && round.revealAt) {
-      judgeTimer = window.setTimeout(() => judgeRound(code, room!), msUntilJudgeable(next));
+    clearTimeout(nextTimer);
+    if (isAdmin() && meta.status === 'playing') {
+      if (round && !round.doneAt) {
+        judgeTimer = window.setTimeout(() => judgeRound(code, room!), msUntilJudgeable(next));
+      } else {
+        // At once when everyone is pressing. The first word waits for all of them;
+        // later ones only until the time to press again runs out.
+        const wait = notReady().length === 0 ? 0 : round ? Math.max(0, round.doneAt! + PRESS_AGAIN_MS - serverNow()) : null;
+        if (wait !== null) nextTimer = window.setTimeout(() => callWord(code, room!), wait);
+      }
     }
 
     const adminOnline = next.players?.[meta.adminId]?.online;
@@ -161,7 +157,7 @@ export function showRoom(root: HTMLElement, code: string, uid: string, onGone: (
   });
 
   function stop() {
-    [stopHold, stopDwell, stopPresence, stopRoom].forEach((s) => s());
-    [judgeTimer, revealTimer, adminTimer].forEach(clearTimeout);
+    [stopHold, stopPresence, stopRoom].forEach((s) => s());
+    [judgeTimer, revealTimer, adminTimer, heldTimer, nextTimer].forEach(clearTimeout);
   }
 }

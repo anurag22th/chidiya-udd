@@ -1,7 +1,8 @@
 # Chidiya Udd 🐦
 
 The childhood finger-raising game, online. Keep your finger down (hold space, or
-press the screen) and lift it only when something that flies is called.
+press the screen) and lift it only when something that flies appears. The app
+picks the words. You have 1 second.
 
 ## Run it on your computer
 
@@ -29,9 +30,6 @@ To try a build against the real database: `npm run build`, then `npm run preview
 |---|---|
 | `src/game/rules.ts` | Who is out, who wins. Pure functions with tests |
 | `src/game/words.ts` | Word list in Hindi and English |
-| `src/game/host.ts` | What the admin's device does: call and judge words |
+| `src/game/host.ts` | What the admin's device does: call words and judge them |
 | `src/net/` | Rooms, presence, shared clock |
-| `src/input/hold.ts` | Holding, and picking a card without lifting |
-| `spike/mic.html` | Test: can this device do speech recognition and voice together? |
-
-Voice and speech calling are not built yet.
+| `src/input/hold.ts` | Holding by space or touch |

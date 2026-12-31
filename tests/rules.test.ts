@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { judge, leaderboard, NEVER_PRESSED, outcome, pickNewAdmin, resolveRound, type Round } from '../src/game/rules';
+import { judge, leaderboard, NEVER_PRESSED, STILL_PRESSED, outcome, pickNewAdmin, resolveRound, type Round } from '../src/game/rules';
 
-const round = (flies: boolean, lifts: Round['lifts'], validFrom = 0) =>
-  resolveRound({ flies, lifts, validFrom, alive: ['a', 'b', 'c'] }).sort();
+const round = (flies: boolean, lifts: Round['lifts']) =>
+  resolveRound({ flies, lifts, alive: ['a', 'b', 'c'] }).sort();
 
 describe('non-flying word', () => {
   it('keeps everyone who stays pressed', () => {
     expect(round(false, {})).toEqual([]);
   });
-  it('removes whoever lifts within the watch time', () => {
-    expect(round(false, { a: 500, b: 2000, c: 2001 })).toEqual(['a', 'b']);
+  it('removes whoever lifts within one second', () => {
+    expect(round(false, { a: 500, b: 1000, c: 1001 })).toEqual(['a', 'b']);
   });
   it('can remove everyone at once', () => {
     expect(round(false, { a: 1, b: 2, c: 3 })).toEqual(['a', 'b', 'c']);
@@ -21,7 +21,7 @@ describe('flying word', () => {
     expect(round(true, { a: 200, b: 260, c: 230 })).toEqual(['b']);
   });
   it('removes all who are still pressed at the cutoff, and nobody else', () => {
-    expect(round(true, { a: 2900, b: null, c: 3001 })).toEqual(['b', 'c']);
+    expect(round(true, { a: 900, b: null, c: 1001 })).toEqual(['b', 'c']);
   });
   it('can remove everyone', () => {
     expect(round(true, {})).toEqual(['a', 'b', 'c']);
@@ -30,19 +30,16 @@ describe('flying word', () => {
     expect(round(true, { a: 100, b: 400, c: 400 })).toEqual(['b', 'c']);
   });
   it('ignores players who are already out', () => {
-    expect(resolveRound({ flies: true, validFrom: 0, alive: ['a', 'b'], lifts: { a: 100, b: 200, c: 900 } })).toEqual(['b']);
+    expect(resolveRound({ flies: true, alive: ['a', 'b'], lifts: { a: 100, b: 200, c: 900 } })).toEqual(['b']);
   });
 });
 
 describe('false starts', () => {
-  it('removes a lift during a card countdown, plus the slowest of the rest', () => {
+  it('removes a lift before the word appears, plus the slowest of the rest', () => {
     expect(round(true, { a: -100, b: 200, c: 300 })).toEqual(['a', 'c']);
   });
   it('spares the only player who did not false start', () => {
     expect(round(true, { a: -100, b: -50, c: 300 })).toEqual(['a', 'b']);
-  });
-  it('allows lifting early to a spoken word, after the admin starts speaking', () => {
-    expect(round(true, { a: -300, b: 200, c: 100 }, -500)).toEqual(['b']);
   });
 });
 
@@ -80,12 +77,16 @@ describe('new admin', () => {
 });
 
 describe('judging reports from devices', () => {
-  const round = { flies: true, alive: ['a', 'b', 'c'], revealAt: 100_000, validFromAt: 100_000 };
+  const round = { flies: true, alive: ['a', 'b', 'c'], revealAt: 100_000 };
   it('works from server timestamps', () => {
     expect(judge(round, { a: 100_200, b: 100_900, c: 100_300 }, () => true)).toEqual(['b']);
   });
   it('removes a player who was not pressing when the word was called', () => {
-    expect(judge(round, { a: NEVER_PRESSED, b: 100_900, c: 100_300 }, () => true).sort()).toEqual(['a', 'b']);
+    expect(judge(round, { a: NEVER_PRESSED, STILL_PRESSED, b: 100_900, c: 100_300 }, () => true).sort()).toEqual(['a', 'b']);
+  });
+  it('treats a "still pressed" report as not lifting', () => {
+    expect(judge(round, { a: STILL_PRESSED, b: 100_900, c: 100_300 }, () => true)).toEqual(['a']);
+    expect(judge({ ...round, flies: false }, { a: STILL_PRESSED, b: STILL_PRESSED, c: 100_300 }, () => true)).toEqual(['c']);
   });
   it('removes a player who disconnected, without sparing the slowest', () => {
     expect(judge(round, { b: 100_900, c: 100_300 }, (id) => id !== 'a').sort()).toEqual(['a', 'b']);

@@ -9,11 +9,6 @@ button:disabled { opacity: 0.4; }
 body.playing { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; min-height: 100vh; }
 .banner { font-size: 1.2rem; min-height: 2rem; }
 .word { font-size: 2.4rem; font-weight: 700; min-height: 4rem; }
-.cards { display: flex; gap: 0.6rem; justify-content: center; margin: 1rem 0; }
-.card { flex: 1; min-height: 7rem; display: flex; flex-direction: column; justify-content: center; border: 3px solid #e8833a; border-radius: 12px; background: #fff; font-size: 1.3rem; }
-.card.off { opacity: 0.4; }
-.card.dwelling { animation: fill 0.5s linear forwards; }
-@keyframes fill { to { background: #ffd9a8; } }
 .people { list-style: none; padding: 0; text-align: left; }
 .people li.out { opacity: 0.45; text-decoration: line-through; }
 .people li.offline { font-style: italic; opacity: 0.45; }

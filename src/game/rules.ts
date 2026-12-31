@@ -1,10 +1,14 @@
 // The rules of the game as pure functions: no network, no screen, no clock.
 // Every time is in milliseconds relative to the moment the word appeared.
 
-/** How long a lift still counts against you on a word that cannot fly. */
-export const NON_FLYING_WATCH_MS = 2000;
-/** Anyone still pressing this long after a flying word is out. */
-export const FLYING_CUTOFF_MS = 3000;
+/**
+ * How long players have after a word appears. On a flying word, anyone still
+ * pressing after this is out. On any other word, lifting within it is out.
+ */
+export const WINDOW_MS = 1000;
+
+/** Reported by a device whose player was still pressing when the window closed. */
+export const STILL_PRESSED = Number.MAX_SAFE_INTEGER;
 
 export interface Round {
   flies: boolean;
@@ -12,25 +16,20 @@ export interface Round {
   alive: string[];
   /** When each player lifted. A missing entry or null means they never did. */
   lifts: Record<string, number | null | undefined>;
-  /**
-   * Lifting before this is a false start. 0 for a word card. Negative for a
-   * spoken word: the moment the admin started speaking.
-   */
-  validFrom: number;
 }
 
 /** Returns the ids of the players knocked out by this round. */
-export function resolveRound({ flies, alive, lifts, validFrom }: Round): string[] {
+export function resolveRound({ flies, alive, lifts }: Round): string[] {
   const liftOf = (id: string) => lifts[id] ?? Infinity;
-  const falseStarts = alive.filter((id) => liftOf(id) < validFrom);
-  const rest = alive.filter((id) => liftOf(id) >= validFrom);
+  const falseStarts = alive.filter((id) => liftOf(id) < 0);
+  const rest = alive.filter((id) => liftOf(id) >= 0);
 
   if (!flies) {
-    const lifted = rest.filter((id) => liftOf(id) <= NON_FLYING_WATCH_MS);
+    const lifted = rest.filter((id) => liftOf(id) <= WINDOW_MS);
     return [...falseStarts, ...lifted];
   }
 
-  const stillPressed = rest.filter((id) => liftOf(id) > FLYING_CUTOFF_MS);
+  const stillPressed = rest.filter((id) => liftOf(id) > WINDOW_MS);
   if (stillPressed.length > 0) return [...falseStarts, ...stillPressed];
 
   // Everyone lifted in time, so the slowest goes. With one player left after
@@ -48,7 +47,7 @@ export const NEVER_PRESSED = 0;
  * knocked out. A player who vanished without reporting a lift is out as well.
  */
 export function judge(
-  round: { flies: boolean; alive: string[]; revealAt: number; validFromAt: number },
+  round: { flies: boolean; alive: string[]; revealAt: number },
   liftedAt: Record<string, number>,
   online: (id: string) => boolean,
 ): string[] {
@@ -59,7 +58,7 @@ export function judge(
   const present = round.alive.filter((id) => !gone.includes(id));
   return [
     ...gone,
-    ...resolveRound({ flies: round.flies, alive: present, lifts, validFrom: round.validFromAt - round.revealAt }),
+    ...resolveRound({ flies: round.flies, alive: present, lifts }),
   ];
 }
 

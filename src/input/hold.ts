@@ -1,7 +1,5 @@
 // "Keeping your finger on the ground": space on a keyboard, a finger on a
-// touch screen. The mouse never counts, so it stays free for picking cards.
-
-const DWELL_MS = 500;
+// touch screen. The mouse never counts, so it stays free for clicking buttons.
 
 export function watchHold(onChange: (holding: boolean) => void): () => void {
   let space = false;
@@ -50,34 +48,4 @@ export function watchHold(onChange: (holding: boolean) => void): () => void {
   on('visibilitychange', () => document.hidden && releaseAll());
 
   return () => controller.abort();
-}
-
-/**
- * Picking without lifting: slide a finger or move the mouse onto an element with
- * data-pick and rest there. Only movement starts it, so a card appearing under a
- * resting cursor is not picked by accident.
- */
-export function watchDwell(onPick: (value: string) => void): () => void {
-  let current: HTMLElement | null = null;
-  let timer = 0;
-
-  const move = (e: PointerEvent) => {
-    const target = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-pick]') ?? null;
-    if (target === current) return;
-    clearTimeout(timer);
-    current?.classList.remove('dwelling');
-    current = target;
-    if (!target) return;
-    target.classList.add('dwelling');
-    timer = window.setTimeout(() => {
-      target.classList.remove('dwelling');
-      onPick(target.dataset.pick!);
-    }, DWELL_MS);
-  };
-  document.addEventListener('pointermove', move);
-
-  return () => {
-    clearTimeout(timer);
-    document.removeEventListener('pointermove', move);
-  };
 }

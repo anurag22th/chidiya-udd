@@ -22,14 +22,14 @@ export interface Player {
 export interface Round {
   id: string;
   alive: string[];
-  /** Filled in once the word is known. */
-  revealAt?: number;
-  flies?: boolean;
-  label?: string;
-  validFromAt?: number;
+  /** When the word appears, in server time. */
+  revealAt: number;
+  flies: boolean;
+  label: string;
+  /** The latest words, so they are not repeated. */
+  recent: string[];
   /** Filled in once judged. */
-  removed?: string[];
-  done?: boolean;
+  doneAt?: number;
 }
 
 export interface Room {

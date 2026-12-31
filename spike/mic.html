@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chidiya Udd: microphone test</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 36rem; margin: 0 auto; padding: 1rem; line-height: 1.5; }
+      button, select { font-size: 1.1rem; padding: 0.7rem 1rem; margin: 0.25rem 0; }
+      #log { white-space: pre-wrap; background: #f2f2f2; color: #111; padding: 0.75rem; border-radius: 6px; font-size: 0.85rem; }
+      #verdict { font-size: 1.2rem; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <h1>Microphone test</h1>
+    <p>Press Start, allow the microphone, then keep saying bird and object names for 8 seconds.</p>
+    <select id="lang">
+      <option value="hi-IN">Hindi</option>
+      <option value="en-IN">English</option>
+    </select>
+    <button id="both">Start: recognition + voice call</button>
+    <button id="only">Start: recognition only</button>
+    <p id="verdict"></p>
+    <div id="log"></div>
+    <script type="module" src="./mic.ts"></script>
+  </body>
+</html>

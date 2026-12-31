@@ -1,0 +1,26 @@
+* { box-sizing: border-box; }
+body { font-family: system-ui, sans-serif; margin: 0; background: #fff8ec; color: #26211b; }
+#app { max-width: 34rem; margin: 0 auto; padding: 1rem; text-align: center; }
+input, select, button { font: inherit; padding: 0.6rem 0.9rem; margin: 0.25rem; border-radius: 8px; border: 1px solid #b9a98e; }
+button { background: #e8833a; color: #fff; border: 0; cursor: pointer; }
+button:disabled { opacity: 0.4; }
+.error { color: #b3261e; }
+/* While playing, a long press must not select, scroll or zoom anything. */
+body.playing { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; min-height: 100vh; }
+.banner { font-size: 1.2rem; min-height: 2rem; }
+.word { font-size: 2.4rem; font-weight: 700; min-height: 4rem; }
+.cards { display: flex; gap: 0.6rem; justify-content: center; margin: 1rem 0; }
+.card { flex: 1; min-height: 7rem; display: flex; flex-direction: column; justify-content: center; border: 3px solid #e8833a; border-radius: 12px; background: #fff; font-size: 1.3rem; }
+.card.off { opacity: 0.4; }
+.card.dwelling { animation: fill 0.5s linear forwards; }
+@keyframes fill { to { background: #ffd9a8; } }
+.people { list-style: none; padding: 0; text-align: left; }
+.people li.out { opacity: 0.45; text-decoration: line-through; }
+.people li.offline { font-style: italic; opacity: 0.45; }
+.people button { font-size: 0.8rem; padding: 0.2rem 0.5rem; }
+ol { text-align: left; }
+.bird { font-size: 4rem; }
+.bird.wins { animation: hop 0.8s ease-in-out infinite alternate; }
+.bird.away { animation: away 2.5s ease-in forwards; }
+@keyframes hop { to { transform: translateY(-1.5rem) rotate(-10deg); } }
+@keyframes away { to { transform: translate(45vw, -60vh) scale(0.3); opacity: 0; } }

@@ -1,0 +1,27 @@
+{
+  "name": "chidiya-udd",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "emulators": "firebase emulators:start --project demo-chidiya"
+  },
+  "devDependencies": {
+    "firebase-tools": "^13.35.1",
+    "typescript": "^5.9.3",
+    "vite": "^5.4.21",
+    "vitest": "^2.1.9"
+  },
+  "dependencies": {
+    "firebase": "^10.14.1"
+  },
+  "overrides": {
+    "universal-analytics": {
+      "uuid": "^8.3.2"
+    }
+  }
+}

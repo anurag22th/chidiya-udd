@@ -1,0 +1,38 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".read": "auth != null",
+        "meta": {
+          ".write": "auth != null && ((!data.exists() && newData.child('adminId').val() === auth.uid) || data.child('adminId').val() === auth.uid)",
+          "adminId": {
+            ".write": "auth != null && data.exists() && root.child('rooms/' + $code + '/players/' + auth.uid).exists() && root.child('rooms/' + $code + '/players/' + data.val() + '/online').val() !== true"
+          },
+          ".validate": "newData.hasChildren(['adminId', 'status', 'slots'])"
+        },
+        "seats": {
+          "$seat": {
+            ".write": "auth != null && !data.exists() && newData.val() === auth.uid && root.child('rooms/' + $code + '/meta/slots/' + $seat).exists() && root.child('rooms/' + $code + '/meta/status').val() === 'lobby'"
+          }
+        },
+        "players": {
+          "$uid": {
+            ".write": "auth != null && (root.child('rooms/' + $code + '/meta/adminId').val() === auth.uid || (auth.uid === $uid && (data.exists() || root.child('rooms/' + $code + '/seats/' + newData.child('seat').val()).val() === auth.uid)))",
+            "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20" }
+          }
+        },
+        "round": {
+          ".write": "auth != null && root.child('rooms/' + $code + '/meta/adminId').val() === auth.uid"
+        },
+        "lifts": {
+          "$round": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && !data.exists()",
+              ".validate": "newData.isNumber()"
+            }
+          }
+        }
+      }
+    }
+  }
+}
